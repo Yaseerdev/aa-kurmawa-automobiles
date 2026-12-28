@@ -22,6 +22,7 @@ type DbVehicle = {
   status: "AVAILABLE" | "RESERVED" | "SOLD";
   featured: boolean;
   published: boolean;
+  video_url: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -135,6 +136,8 @@ function mapVehicle(
 
     images: imageUrls,
 
+    videoUrl: vehicle.video_url ?? undefined,
+
     createdAt: vehicle.created_at,
 
     updatedAt: vehicle.updated_at,
@@ -233,6 +236,7 @@ export async function getPublishedVehicles(): Promise<
       status,
       featured,
       published,
+      video_url,
       created_at,
       updated_at
     `)
@@ -296,12 +300,18 @@ export async function getPublishedVehicleBySlug(
       status,
       featured,
       published,
+      video_url,
       created_at,
       updated_at
     `)
     .eq("slug", slug)
     .eq("published", true)
     .maybeSingle();
+
+    console.log(
+  "RAW VEHICLE VIDEO FROM DATABASE:",
+  data?.video_url
+);
 
   if (error) {
     console.error(
