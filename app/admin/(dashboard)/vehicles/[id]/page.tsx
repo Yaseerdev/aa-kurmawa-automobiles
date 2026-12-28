@@ -22,6 +22,12 @@ import {
 } from "@/components/admin/ImageUploader";
 
 import {
+  VehicleVideoUploader,
+  uploadVehicleVideo,
+  deleteVehicleVideo,
+} from "@/components/admin/VehicleVideoUploader";
+
+import {
   VehicleImageManager,
   type ManagedVehicleImage,
 } from "@/components/admin/VehicleImageManager";
@@ -48,6 +54,7 @@ type Vehicle = {
   status: "AVAILABLE" | "RESERVED" | "SOLD";
   featured: boolean;
   published: boolean;
+  video_url: string | null;
 };
 
 type VehicleImage = ManagedVehicleImage;
@@ -72,6 +79,9 @@ export default function VehicleEditorPage({
 
   const [existingImages, setExistingImages] =
     useState<VehicleImage[]>([]);
+
+  const [selectedVideo, setSelectedVideo] = useState<File | null>(null);
+  const [removeCurrentVideo, setRemoveCurrentVideo] = useState(false);
 
   const [newImages, setNewImages] = useState<
     SelectedVehicleImage[]
@@ -252,6 +262,80 @@ export default function VehicleEditorPage({
       setNewImages([]);
     }
 
+
+        /*
+     * Handle vehicle video upload, replacement or removal.
+     */
+    const previousVideoUrl = vehicle.video_url;
+    let nextVideoUrl = previousVideoUrl;
+
+    if (selectedVideo) {
+      const videoResult = await uploadVehicleVideo(
+        vehicle.id,
+        selectedVideo
+      );
+
+      if (!videoResult.success || !videoResult.videoUrl) {
+        setError(
+          videoResult.error ||
+            "Vehicle saved, but the video could not be uploaded."
+        );
+        setSaving(false);
+        return;
+      }
+
+      nextVideoUrl = videoResult.videoUrl;
+    } else if (removeCurrentVideo) {
+      nextVideoUrl = null;
+    }
+
+    if (nextVideoUrl !== previousVideoUrl) {
+      const { error: videoUpdateError } = await supabase
+        .from("vehicles")
+        .update({ video_url: nextVideoUrl })
+        .eq("id", vehicle.id);
+
+      if (videoUpdateError) {
+        console.error(
+          "Vehicle video URL update failed:",
+          videoUpdateError
+        );
+
+        if (selectedVideo && nextVideoUrl) {
+          await deleteVehicleVideo(nextVideoUrl);
+        }
+
+        setError(
+          "Vehicle details were saved, but the video change could not be saved."
+        );
+        setSaving(false);
+        return;
+      }
+
+      // Only delete the old video after the database update succeeds.
+      if (previousVideoUrl) {
+        const deleteResult = await deleteVehicleVideo(
+          previousVideoUrl
+        );
+
+        if (!deleteResult.success) {
+          console.error(
+            "Previous vehicle video could not be deleted:",
+            deleteResult.error
+          );
+        }
+      }
+
+      setVehicle((current) =>
+        current
+          ? { ...current, video_url: nextVideoUrl }
+          : current
+      );
+
+      setSelectedVideo(null);
+      setRemoveCurrentVideo(false);
+    }
+
     setMessage("Vehicle saved successfully.");
     setSaving(false);
   }
@@ -384,6 +468,7 @@ export default function VehicleEditorPage({
     setDeleting(true);
     setError("");
 
+
     /*
      * Get all image records first so we can
      * remove their Storage files.
@@ -438,6 +523,19 @@ export default function VehicleEditorPage({
       );
       setDeleting(false);
       return;
+    }
+
+        if (vehicle.video_url) {
+      const videoDeleteResult = await deleteVehicleVideo(
+        vehicle.video_url
+      );
+
+      if (!videoDeleteResult.success) {
+        console.error(
+          "Vehicle video cleanup failed:",
+          videoDeleteResult.error
+        );
+      }
     }
 
     window.location.href =
@@ -518,8 +616,8 @@ export default function VehicleEditorPage({
             pendingLabel="Saving..."
             pending={saving}
             className="bg-[#090b0d] px-5 py-3 text-[9px] font-medium uppercase tracking-[0.2em] text-white hover:opacity-85"
-          /> 
-         
+          />
+
         </div>
       </header>
 
@@ -1008,7 +1106,7 @@ export default function VehicleEditorPage({
           </div>
         </section>
 
-       
+
            {/* ==========================================
     04 — CURRENT PHOTOGRAPHY
 ========================================== */}
@@ -1065,6 +1163,36 @@ export default function VehicleEditorPage({
                 handleNewImagesChange
               }
               maxImages={10}
+            />
+          </div>
+        </section>
+
+
+                {/* ==========================================
+            06 — VEHICLE VIDEO
+        ========================================== */}
+        <section className="mt-16">
+          <div className="mb-6">
+            <p className="text-[9px] uppercase tracking-[0.28em] text-black/35">
+              06
+            </p>
+
+            <h2 className="mt-2 font-serif text-2xl">
+              Vehicle video
+            </h2>
+          </div>
+
+          <div className="border-t border-black/10 pt-7">
+            <VehicleVideoUploader
+              currentVideoUrl={
+                removeCurrentVideo ? null : vehicle.video_url
+              }
+              selectedVideo={selectedVideo}
+              onVideoChange={setSelectedVideo}
+              onRemoveCurrent={() => {
+                setSelectedVideo(null);
+                setRemoveCurrentVideo(true);
+              }}
             />
           </div>
         </section>
@@ -1205,14 +1333,14 @@ export default function VehicleEditorPage({
               ? "Deleting..."
               : "Delete vehicle"}
           </button>
-          
+
           <AdminSubmitButton
             label="Save vehicle"
             pendingLabel="Saving vehicle..."
             pending={saving}
             className="bg-[#090b0d] px-7 py-4 text-[9px] font-medium uppercase tracking-[0.2em] text-white hover:opacity-85"
           />
-        
+
         </div>
       </form>
     </main>

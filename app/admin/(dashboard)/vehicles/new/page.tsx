@@ -17,6 +17,11 @@ import {
   type SelectedVehicleImage,
 } from "@/components/admin/ImageUploader";
 
+import {
+  VehicleVideoUploader,
+  uploadVehicleVideo,
+} from "@/components/admin/VehicleVideoUploader";
+
 import { AdminSubmitButton } from "@/components/admin/AdminSubmitButton";
 
 const inputClass =
@@ -29,6 +34,7 @@ export default function NewVehiclePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const supabase = createSupabaseBrowserClient();
+  const [selectedVideo, setSelectedVideo] = useState<File | null>(null);
 
   const [images, setImages] = useState<
     SelectedVehicleImage[]
@@ -294,6 +300,55 @@ function createSlug() {
 
         setError(
           "The vehicle was not saved because its images could not be uploaded. Please try again."
+        );
+
+        setSaving(false);
+        return;
+      }
+    }
+
+
+        /*
+     * Upload the selected vehicle video.
+     */
+    if (selectedVideo) {
+      const videoResult = await uploadVehicleVideo(
+        vehicle.id,
+        selectedVideo
+      );
+
+      if (!videoResult.success || !videoResult.videoUrl) {
+        console.error(
+          "Vehicle video upload failed:",
+          videoResult.error
+        );
+
+        await supabase
+          .from("vehicles")
+          .delete()
+          .eq("id", vehicle.id);
+
+        setError(
+          "The vehicle was not saved because its video could not be uploaded. Please try again."
+        );
+
+        setSaving(false);
+        return;
+      }
+
+      const { error: videoUpdateError } = await supabase
+        .from("vehicles")
+        .update({ video_url: videoResult.videoUrl })
+        .eq("id", vehicle.id);
+
+      if (videoUpdateError) {
+        console.error(
+          "Vehicle video URL save failed:",
+          videoUpdateError
+        );
+
+        setError(
+          "The video uploaded, but its URL could not be saved. Please contact support before retrying."
         );
 
         setSaving(false);
@@ -888,6 +943,31 @@ function createSlug() {
             />
           </div>
         </section>
+
+
+                {/* ==========================================
+            05 — VEHICLE VIDEO
+        ========================================== */}
+        <section className="mt-16">
+          <div className="mb-6">
+            <p className="text-[9px] uppercase tracking-[0.28em] text-black/35">
+              05
+            </p>
+
+            <h3 className="mt-2 font-serif text-2xl">
+              Vehicle video
+            </h3>
+          </div>
+
+          <div className="border-t border-black/10 pt-7">
+            <VehicleVideoUploader
+              selectedVideo={selectedVideo}
+              onVideoChange={setSelectedVideo}
+              onRemoveCurrent={() => setSelectedVideo(null)}
+            />
+          </div>
+        </section>
+
 
         {/* ==========================================
             05 — PUBLISHING

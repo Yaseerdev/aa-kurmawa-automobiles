@@ -84,7 +84,7 @@ const vehicleName = `${vehicle.year} ${model}`;
 }
 
 
-type PageProps = { 
+type PageProps = {
   params: Promise<{
     slug: string;
   }>;
@@ -95,11 +95,15 @@ export default async function VehiclePage({
 }: PageProps) {
   const { slug } = await params;
 
+
   const vehicle = await getPublishedVehicleBySlug(slug);
+
 
   if (!vehicle) {
     notFound();
   }
+
+
 
   const relatedVehicles = await getRelatedVehicles(
     vehicle.id,
@@ -243,6 +247,7 @@ export default async function VehiclePage({
                   <VehicleGallery
                     images={vehicle.images}
                     vehicleName={vehicleName}
+                    videoUrl={vehicle.videoUrl}
                   />
                 ) : (
                   <div className="flex aspect-[16/10] items-center justify-center bg-[#deddd8]">
@@ -254,7 +259,7 @@ export default async function VehiclePage({
               </div>
 
 
-              
+
               {/* VEHICLE IDENTITY */}
 
               <section className="border-b border-black/10 py-12 md:py-16">
@@ -322,7 +327,7 @@ export default async function VehiclePage({
               </section>
 
 
-             
+
 
               {/* =================================================
                   THE AUTOMOBILE
@@ -512,7 +517,7 @@ export default async function VehiclePage({
                         Speak with our team about this vehicle, availability and
                         inspection.
                       </p>
-                          
+
                     </div>
 
                     {/* Form */}
@@ -606,7 +611,7 @@ export default async function VehiclePage({
 
               </div>
             </aside>
-                    
+
           </div>
         </section>
 

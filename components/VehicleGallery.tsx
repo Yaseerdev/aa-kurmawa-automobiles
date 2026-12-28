@@ -12,16 +12,19 @@ import { useEffect, useRef, useState } from "react";
 type VehicleGalleryProps = {
   images: string[];
   vehicleName: string;
+  videoUrl?: string;
 };
 
 export function VehicleGallery({
   images,
   vehicleName,
+  videoUrl,
 }: VehicleGalleryProps) {
   const galleryImages = images.filter(Boolean);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [activeMedia, setActiveMedia] = useState<"image" | "video">("image");
 
   const touchStartX = useRef<number | null>(null);
 const touchStartY = useRef<number | null>(null);
@@ -51,10 +54,10 @@ function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
   }
 
   if (deltaX < 0) {
-    showNext();
-  } else {
-    showPrevious();
-  }
+  showNextMedia();
+} else {
+  showPreviousMedia();
+}
 }
 
   if (galleryImages.length === 0) {
@@ -79,9 +82,48 @@ function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
     );
   }
 
-  function openLightbox() {
-    setLightboxOpen(true);
+
+  function showNextMedia() {
+  if (activeMedia === "video") {
+    setActiveMedia("image");
+    setActiveIndex(0);
+    return;
   }
+
+  if (activeIndex === galleryImages.length - 1 && videoUrl) {
+    setActiveMedia("video");
+    return;
+  }
+
+  showNext();
+}
+
+function showPreviousMedia() {
+  if (activeMedia === "video") {
+    setActiveMedia("image");
+    setActiveIndex(galleryImages.length - 1);
+    return;
+  }
+
+  if (activeIndex === 0 && videoUrl) {
+    setActiveMedia("video");
+    return;
+  }
+
+  showPrevious();
+}
+
+function openVideo() {
+  if (!videoUrl) return;
+
+  setActiveMedia("video");
+  setLightboxOpen(true);
+}
+
+function openLightbox() {
+  setActiveMedia("image");
+  setLightboxOpen(true);
+}
 
   function closeLightbox() {
     setLightboxOpen(false);
@@ -97,14 +139,14 @@ function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
         closeLightbox();
       }
 
-      if (event.key === "ArrowLeft") {
-        showPrevious();
-      }
-
-      if (event.key === "ArrowRight") {
-        showNext();
-      }
+     if (event.key === "ArrowLeft") {
+      showPreviousMedia();
     }
+
+    if (event.key === "ArrowRight") {
+      showNextMedia();
+    }
+  }
 
     document.addEventListener("keydown", handleKeyDown);
     document.body.style.overflow = "hidden";
@@ -113,13 +155,12 @@ function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "";
     };
-  }, [lightboxOpen]);
-
+  }, [lightboxOpen, activeMedia, activeIndex]);
   return (
     <>
-     
+
       <section className="bg-white px-5 py-12 md:px-10 md:py-28">
- 
+
         <div className="mx-auto max-w-[1300px]">
 
           {/* Section heading */}
@@ -216,7 +257,7 @@ function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
           </div>
 
           {/* Thumbnails */}
-          {galleryImages.length > 1 && (
+          {(galleryImages.length > 1 || videoUrl) && (
             <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-7 md:gap-3">
               {galleryImages.map((image, index) => {
                 const isActive = index === activeIndex;
@@ -225,7 +266,10 @@ function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
                   <button
                     key={`${image}-${index}`}
                     type="button"
-                    onClick={() => setActiveIndex(index)}
+                    onClick={() => {
+                    setActiveIndex(index);
+                    setActiveMedia("image");
+                  }}
                     aria-label={`View image ${index + 1}`}
                     aria-pressed={isActive}
                     className={`group relative aspect-[4/3] overflow-hidden bg-[#f3f3f1] transition ${
@@ -260,6 +304,23 @@ function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
                   </button>
                 );
               })}
+
+                            {videoUrl && (
+                <button
+                  key="vehicle-video"
+                  type="button"
+                  onClick={openVideo}
+                  aria-label="Watch vehicle video"
+                  className="group relative flex aspect-[4/3] flex-col items-center justify-center overflow-hidden bg-black text-white transition hover:bg-[#222]"
+                >
+                  <span className="mb-2 text-2xl">▶</span>
+
+                  <span className="text-[9px] font-medium uppercase tracking-[0.2em]">
+                    Watch video
+                  </span>
+                </button>
+              )}
+
             </div>
           )}
         </div>
@@ -290,24 +351,38 @@ function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
 
           {/* Counter */}
           <div className="absolute left-5 top-6 z-30 text-[9px] font-medium uppercase tracking-[0.22em] text-white/60 md:left-8 md:top-9">
-            {String(activeIndex + 1).padStart(2, "0")}{" "}
-            /{" "}
-            {String(galleryImages.length).padStart(2, "0")}
+            {activeMedia === "video"
+            ? "VIDEO"
+            : `${String(activeIndex + 1).padStart(2, "0")} / ${String(galleryImages.length).padStart(2, "0")}`}
           </div>
 
 
-          {/* Image */}
-          <div className="relative h-full w-full max-w-[1500px]">
-            <Image
-              key={activeImage}
-              src={activeImage}
-              alt={`${vehicleName} — image ${activeIndex + 1}`}
-              fill
-              sizes="100vw"
-              className="object-contain"
-              priority
-            />
-          </div>
+          {/* Active media */}
+            <div className="relative flex h-full w-full max-w-[1500px] items-center justify-center">
+              {activeMedia === "video" && videoUrl ? (
+                <video
+                  key={videoUrl}
+                  src={videoUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  preload="metadata"
+                  className="max-h-full max-w-full object-contain"
+                />
+              ) : (
+                <div className="relative h-full w-full">
+                  <Image
+                    key={activeImage}
+                    src={activeImage}
+                    alt={`${vehicleName} — image ${activeIndex + 1}`}
+                    fill
+                    sizes="100vw"
+                    className="object-contain"
+                    priority
+                  />
+                </div>
+              )}
+            </div>
 
               {/* Swipe hint */}
               {galleryImages.length > 1 && (

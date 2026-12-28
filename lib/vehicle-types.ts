@@ -36,6 +36,7 @@ export type Vehicle = {
   // Media
   image: string;
   images?: string[];
+  videoUrl?: string;
 
   // Metadata
   createdAt?: string;
